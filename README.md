@@ -135,8 +135,10 @@ creates its onion service; it cannot read the Tor data directory.
 
 ## Known limits
 
-- The Alpine package `bitcoin` 30.x also contains `bitcoin-gui`, so it pulls
-  the Qt and Mesa libraries (about 390 MiB). Install this connector only from
-  an Alpine release in which `bitcoin-qt` holds `bitcoin-gui`.
+- The Alpine package `bitcoin` 30.x also contains `bitcoin-gui`, so the image
+  holds the Qt, Mesa and LLVM libraries (about 96 packages, 390 MiB). Nothing
+  starts them, and the image is read-only. When Alpine moves `bitcoin-gui`
+  into `bitcoin-qt`, the next build of the VM leaves them out; the connector
+  does not change.
 - At a power cut, bitcoind loses the chain state work since its last flush
   (at most about 2 GiB of cache) and does it again at the next start.
