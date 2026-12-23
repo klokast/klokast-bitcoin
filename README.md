@@ -66,23 +66,16 @@ Set each parameter with `--set ID=VALUE` on `kk connector add` or
 | `tailnet-rpc` | `false` | `true`: Sparrow of each member of `group:family` and `group:operators` on the Tailnet can use the node. |
 | `rpcauth` | none | The `rpcauth` line of the shared RPC user. Needed when `lan-rpc` or `tailnet-rpc` is `true`. |
 
-### Make the rpcauth line
+### The rpcauth parameter
 
 The `rpcauth` line holds a salt and a hash of the password, not the password.
-It goes into the Klokast Instance; the password does not.
-
-1. Make a long random password in your password manager, and keep it there.
-2. On your Mac, run this command. Type the user name, for example `sparrow`,
-   and then the password (it does not show):
-
-   ```sh
-   python3 -c 'import getpass,hmac,secrets; u=input("User: "); p=getpass.getpass("Password: "); s=secrets.token_hex(16); print(u+":"+s+"$"+hmac.new(s.encode(),p.encode(),"sha256").hexdigest())'
-   ```
-
-   This is the method of `share/rpcauth/rpcauth.py` of Bitcoin Core. It shows
-   one line `USER:SALT$HASH`.
-3. Put that line in single quotes on the command line, because it contains a
-   `$`: `--set 'rpcauth=sparrow:...$...'`.
+It goes into the Klokast Instance; the password does not. Let `kk` make it:
+`--new-rpcauth rpcauth=USER`, for example `--new-rpcauth rpcauth=sparrow`.
+After you confirm your trust, `kk` puts a new password on the clipboard. Save
+it in Passwords as a new entry, in a shared group if your Sparrow users need
+it. Then `kk` clears the clipboard and asks you to paste the saved copy back.
+It publishes only when the copy is correct. Use the same option on
+`kk connector update` to replace the password.
 
 ## Install
 
@@ -94,7 +87,7 @@ access:
 kk connector add bitcoin \
   --repository https://github.com/klokast/klokast-bitcoin \
   --commit COMMIT --key KEY --box BOX \
-  --set lan-rpc=true --set tailnet-rpc=true --set 'rpcauth=USER:SALT$HASH'
+  --set lan-rpc=true --set tailnet-rpc=true --new-rpcauth rpcauth=sparrow
 ```
 
 `COMMIT` is the full commit ID of a release. `KEY` is the public key of the
@@ -112,8 +105,8 @@ In Sparrow, open **Preferences**, then **Server**, and select
 - **URL**: on the Tailnet, `<box>-bitcoin`; on the home LAN, the home LAN
   address of `<box>-router` (your ISP router shows it in its list of devices).
 - **Port**: `8332`.
-- **Authentication**: **User / Pass**, with the user and the password of the
-  `rpcauth` line.
+- **Authentication**: **User / Pass**, with the user name and the password
+  of the entry in Passwords.
 
 On a pruned node, give a new wallet a start date (birth date) that is newer
 than the kept blocks.
