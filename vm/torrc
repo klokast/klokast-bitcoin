@@ -1,0 +1,12 @@
+# Tor of the Bitcoin node: a client, with a control port for the onion service
+# of bitcoind. No relay and no exit. The service gives DataDirectory, on the data disk.
+User tor
+SocksPort 127.0.0.1:9050
+ControlPort 127.0.0.1:9051
+CookieAuthentication 1
+# bitcoind runs with the group tor, only to read this cookie.
+CookieAuthFile /run/tor/control.authcookie
+CookieAuthFileGroupReadable 1
+# The zone lets only TCP 443 out (platform-resources.yml).
+ReachableAddresses accept *:443, reject *:*
+Log notice stdout

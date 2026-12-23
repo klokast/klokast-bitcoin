@@ -1,0 +1,44 @@
+#!/sbin/openrc-run
+description="Tor, and a pruned Bitcoin node that connects only through Tor"
+
+depend() {
+    need klokast-storage
+    # Tor and bitcoind wait for the network themselves.
+    before klokast-network
+}
+
+start() {
+    . /etc/klokast-app.conf
+    if [ -z "${KLOKAST_DATA_DIR:-}" ]; then
+        eerror "The VM has no data disk: KLOKAST_DATA_DIR is empty"
+        return 1
+    fi
+    # The pid files are in directories of the accounts, so the order of the start steps does not matter.
+    install -d -o tor -g tor -m 0700 "$KLOKAST_DATA_DIR/tor"
+    install -d -o bitcoin -g bitcoin -m 0700 "$KLOKAST_DATA_DIR/bitcoin"
+    install -d -o tor -g tor -m 0750 /run/tor
+    install -d -o bitcoin -g bitcoin -m 0700 /run/bitcoind
+    # /var is a new tmpfs at each boot.
+    install -d -m 0755 /var/log
+    ebegin "Starting Tor"
+    start-stop-daemon --start --background --make-pidfile --pidfile /run/tor/tor.pid \
+        --stdout /var/log/tor.log --stderr /var/log/tor.log \
+        --exec /usr/bin/tor -- -f /etc/tor/torrc --DataDirectory "$KLOKAST_DATA_DIR/tor"
+    eend $? || return 1
+    ebegin "Starting bitcoind"
+    # The group tor lets bitcoind read the control cookie (torrc).
+    start-stop-daemon --start --background --make-pidfile --pidfile /run/bitcoind/bitcoind.pid \
+        --user bitcoin:tor --exec /usr/bin/bitcoind -- \
+        -conf=/etc/bitcoin.conf -datadir="$KLOKAST_DATA_DIR/bitcoin"
+    eend $?
+}
+
+stop() {
+    ebegin "Stopping bitcoind"
+    # A flush of the chain state cache can take minutes.
+    start-stop-daemon --stop --pidfile /run/bitcoind/bitcoind.pid --retry TERM/600/KILL/5
+    eend $?
+    ebegin "Stopping Tor"
+    start-stop-daemon --stop --pidfile /run/tor/tor.pid --retry TERM/30/KILL/5
+    eend $?
+}

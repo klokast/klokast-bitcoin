@@ -1,0 +1,53 @@
+# Klokast connector manifest v1. The Platform reads it as data; see doc/connectors.md in klokast/klokast-box.
+schema_version: 1
+app: bitcoin
+risk_class: public_p2p_node
+default_isolation: dedicated_alpine_vm
+placement_mode: single_box
+datasets:
+  - id: chain
+    type: durable_user_data
+    vm: node
+    size: 40G
+    rationale: >-
+      The pruned block chain, the chain state, the Tor state and the onion key
+      of the node. A loss costs a new block download of days, and a new onion address.
+resources:
+  compute:
+    - id: node
+      type: app_vm
+      zone: dmz
+      privilege: unprivileged_daemons
+      lifecycle: rebuilt_with_retained_data
+      isolation: dedicated_pvh_vm
+      hostname_suffix: bitcoin
+      guest_os: alpine
+      container_runtime: none
+      memory_mb: 4096
+      vcpus: 2
+      lv_size: 4G
+      rationale: >-
+        Tor and a pruned bitcoind without a wallet. bitcoind connects only through
+        Tor and accepts peers only through its onion service. No login or package manager.
+      image:
+        packages: [tor, bitcoin]
+        files:
+          - {source: vm/bitcoin-node.openrc, target: /etc/init.d/bitcoin-node, mode: "0755"}
+          - {source: vm/torrc, target: /etc/tor/torrc, mode: "0644"}
+          - {source: vm/bitcoin.conf, target: /etc/bitcoin.conf, mode: "0644"}
+        service: bitcoin-node
+  network:
+    - id: node-egress
+      type: wan_egress
+      required: true
+      from_zone: dmz
+      tcp_ports: [443]
+      udp_ports: [3478, 41641]
+      rationale: >-
+        Tor connects to its relays on TCP 443 only (ReachableAddresses); bitcoind has
+        no other path. Tailscale control, relay and peer transport of the VM identity.
+        The Platform restricts it to public destinations.
+  tailnet:
+    - id: node-identity
+      required: true
+      hostname_pattern: "{box}-bitcoin"
