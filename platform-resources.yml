@@ -4,14 +4,46 @@ app: bitcoin
 risk_class: public_p2p_node
 default_isolation: dedicated_alpine_vm
 placement_mode: single_box
+features:
+  - id: prune-mib
+    type: integer
+    minimum: 0
+    maximum: 1000000
+    default: 10000
+    rationale: >-
+      The block files that the node keeps, in MiB, from 550. 0 keeps the full
+      chain and needs a data disk of at least 1000 GiB.
+  - id: data-size-gib
+    type: integer
+    minimum: 30
+    maximum: 4000
+    default: 40
+    rationale: The size of the data disk in GiB. A change after the first build is refused.
+  - id: lan-rpc
+    type: boolean
+    default: false
+    resource_bindings: {"true": [rpc-lan]}
+    rationale: Wallets on the home LAN of the box can use the RPC of the node.
+  - id: tailnet-rpc
+    type: boolean
+    default: false
+    resource_bindings: {"true": [rpc-tailnet]}
+    rationale: Tailnet members can use the RPC of the node.
+  - id: rpcauth
+    type: text
+    max_length: 200
+    rationale: >-
+      The rpcauth line of the shared RPC account (USER:SALT$HASH), without the
+      password. Needed when lan-rpc or tailnet-rpc is true.
 datasets:
   - id: chain
     type: durable_user_data
     vm: node
-    size: 40G
+    size_feature: data-size-gib
     rationale: >-
-      The pruned block chain, the chain state, the Tor state and the onion key
-      of the node. A loss costs a new block download of days, and a new onion address.
+      The pruned block chain, the chain state, the Sparrow watch-only wallets,
+      the Tor state and the onion key of the node. A loss costs a new block
+      download of days, and a new onion address.
 resources:
   compute:
     - id: node
@@ -27,8 +59,9 @@ resources:
       vcpus: 2
       lv_size: 4G
       rationale: >-
-        Tor and a pruned bitcoind without a wallet. bitcoind connects only through
-        Tor and accepts peers only through its onion service. No login or package manager.
+        Tor and a pruned bitcoind. bitcoind connects only through Tor and accepts
+        peers only through its onion service. Its RPC serves the Sparrow watch-only
+        wallets of the allowed networks. No login or package manager.
       image:
         packages: [tor, bitcoin]
         files:
@@ -47,7 +80,19 @@ resources:
         Tor connects to its relays on TCP 443 only (ReachableAddresses); bitcoind has
         no other path. Tailscale control, relay and peer transport of the VM identity.
         The Platform restricts it to public destinations.
+    - id: rpc-lan
+      type: rg_lan_tcp
+      required: false
+      port: 8332
+      requires_capability: rg-lan
+      rationale: The RPC of the node for wallets on the home LAN of the box (parameter lan-rpc).
   tailnet:
     - id: node-identity
       required: true
       hostname_pattern: "{box}-bitcoin"
+    - id: rpc-tailnet
+      required: false
+      hostname_pattern: "{box}-bitcoin"
+      grants:
+        - {src: group:family, tcp_ports: [8332]}
+        - {src: group:operators, tcp_ports: [8332]}

@@ -1,46 +1,131 @@
 # Klokast Bitcoin node
 
 This is a [Klokast](https://github.com/klokast/klokast-box) connector. It
-installs `<box>-bitcoin`: one VM that runs Tor and a pruned Bitcoin Core node
+installs `<box>-bitcoin`: one VM that runs Tor and a Bitcoin Core node
 (`bitcoind`). The node checks the block chain itself, relays blocks and
-transactions, and accepts inbound peers through its own onion service.
+transactions, and accepts inbound peers through its own onion service. When
+you enable it, the wallet app [Sparrow](https://sparrowwallet.com) of your
+users can use the node, from the home LAN of the box or from the Tailnet.
 
 - bitcoind connects only through Tor, also to peers with a public address. The
   zone lets only TCP 443 out, so Tor uses only relays on that port.
-- bitcoind has no wallet and no RPC server. It cannot spend or hold money.
-- The node is pruned: it keeps about 10 GB of recent blocks and the full chain
-  state, on a data disk of 40 GiB. It still downloads and checks the full
-  chain once; through Tor this takes days.
-- The data disk keeps the chain, the Tor state and the onion key when the VM
-  is rebuilt, so the onion address stays the same.
+- The node holds no private key, so it cannot spend money. A Sparrow wallet
+  keeps its keys on the computer of its user, or on a hardware wallet.
+- The data disk keeps the chain, the wallets of Sparrow, the Tor state and
+  the onion key when the VM is rebuilt, so the onion address stays the same.
 - The VM has no login, SSH server or package manager.
+
+## Before you install: choose the disk
+
+The full block chain is about 800 GB in 2026, and it grows by about 80 GB
+each year. Choose one of these two:
+
+1. **A full node (recommended).** Get a 2 TB SSD for the box. Set
+   `prune-mib=0` and `data-size-gib=1200` or more. Sparrow can then use any
+   wallet, also an old wallet that you restore from its seed words.
+2. **A pruned node.** If the box has less free space, the node must prune: it
+   keeps only the most recent blocks. The default `prune-mib=10000` keeps
+   about one month of blocks, on a data disk of 40 GiB. Tell your users the
+   limits below.
+
+Choose the size of the data disk before the first install: the Platform
+refuses a change of the size of an existing data disk. In both cases, the
+first download and check of the chain through Tor takes some days.
+
+## Limits for your users
+
+- **Only Sparrow.** The node opens the Bitcoin Core RPC for the methods that
+  Sparrow uses, and for no other method. Other wallet apps need an Electrum
+  server, which this connector does not have.
+- **Pruned node: only recent wallets.** Sparrow can find only the
+  transactions in the blocks that the node keeps. A new wallet works. A wallet
+  with transactions older than the kept blocks, for example a wallet that you
+  restore from its seed words, does not show its full history or its full
+  balance. Use a full node for such wallets.
+- **One password for all users.** All users share one RPC user and one
+  password. Sparrow keeps the public keys (descriptors) of each wallet in one
+  shared wallet of the node, `cormorant`. Each user of the node can read the
+  descriptors, and so the balance and the history, of the wallets of the other
+  users. Give the password only to persons who accept this.
+- **The home LAN is not encrypted.** On the home LAN, Sparrow sends the
+  password and the descriptors without encryption (the Bitcoin Core RPC has no
+  TLS). A device that can read the home LAN traffic, for example on the Wi-Fi,
+  can read them. The Tailnet encrypts the traffic, so prefer the Tailnet.
+
+## Parameters
+
+Set each parameter with `--set ID=VALUE` on `kk connector add` or
+`kk connector update` (see the
+[connector parameters](https://github.com/klokast/klokast-box/blob/main/doc/connectors.md#parameters)).
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `prune-mib` | `10000` | The blocks that the node keeps, in MiB: `0` (all, a full node) or from `550`. |
+| `data-size-gib` | `40` | The size of the data disk in GiB, from 30. A full node needs 1200 or more. |
+| `lan-rpc` | `false` | `true`: Sparrow on the home LAN of the box can use the node. The box needs the `rg-lan` capability. |
+| `tailnet-rpc` | `false` | `true`: Sparrow of each member of `group:family` and `group:operators` on the Tailnet can use the node. |
+| `rpcauth` | none | The `rpcauth` line of the shared RPC user. Needed when `lan-rpc` or `tailnet-rpc` is `true`. |
+
+### Make the rpcauth line
+
+The `rpcauth` line holds a salt and a hash of the password, not the password.
+It goes into the Klokast Instance; the password does not.
+
+1. Make a long random password in your password manager, and keep it there.
+2. On your Mac, run this command. Type the user name, for example `sparrow`,
+   and then the password (it does not show):
+
+   ```sh
+   python3 -c 'import getpass,hmac,secrets; u=input("User: "); p=getpass.getpass("Password: "); s=secrets.token_hex(16); print(u+":"+s+"$"+hmac.new(s.encode(),p.encode(),"sha256").hexdigest())'
+   ```
+
+   This is the method of `share/rpcauth/rpcauth.py` of Bitcoin Core. It shows
+   one line `USER:SALT$HASH`.
+3. Put that line in single quotes on the command line, because it contains a
+   `$`: `--set 'rpcauth=sparrow:...$...'`.
 
 ## Install
 
-You need a free address in the zone `dmz` of the box, declared in the Klokast
-Instance as `apps.bitcoin.app-vms.node.<box>.vm-ipv4-address`, and 40 GiB free
-in the volume group of the box. Then:
+The box needs a free address in the zone `dmz`, and the size of the data disk
+plus 4 GiB free in its volume group. For a pruned node with LAN and Tailnet
+access:
 
 ```sh
 kk connector add bitcoin \
   --repository https://github.com/klokast/klokast-bitcoin \
-  --commit COMMIT --key KEY --box BOX
+  --commit COMMIT --key KEY --box BOX \
+  --set lan-rpc=true --set tailnet-rpc=true --set 'rpcauth=USER:SALT$HASH'
 ```
 
 `COMMIT` is the full commit ID of a release. `KEY` is the public key of the
-maintainer. A development deployment can omit the key. See the
+maintainer. A development deployment can omit the key. The command shows what
+the connector asks for, and you confirm that you trust it. See the
 [connector documentation](https://github.com/klokast/klokast-box/blob/main/doc/connectors.md).
 
 `kk connector remove bitcoin` removes the VM and keeps the data disk.
+
+## Connect Sparrow
+
+In Sparrow, open **Preferences**, then **Server**, and select
+**Bitcoin Core**. Set:
+
+- **URL**: on the Tailnet, `<box>-bitcoin`; on the home LAN, the home LAN
+  address of `<box>-router` (your ISP router shows it in its list of devices).
+- **Port**: `8332`.
+- **Authentication**: **User / Pass**, with the user and the password of the
+  `rpcauth` line.
+
+On a pruned node, give a new wallet a start date (birth date) that is newer
+than the kept blocks.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `platform-resources.yml` | The manifest: the VM, its data disk, its network flows and its image recipe |
-| `vm/bitcoin-node.openrc` | The service: it prepares the data directories, then starts Tor and bitcoind |
+| `platform-resources.yml` | The manifest: the parameters, the VM, its data disk, its network flows and its image recipe |
+| `vm/bitcoin-node.openrc` | The service: it checks the parameters, prepares the data directories, then starts Tor and bitcoind |
 | `vm/torrc` | Tor: a client with a SOCKS port and a control port, only on 127.0.0.1 |
-| `vm/bitcoin.conf` | bitcoind: pruned, no wallet, all connections through Tor, an onion service |
+| `vm/bitcoin.conf` | bitcoind: all connections through Tor, an onion service, no RPC method without an allowlist |
 
 ## Accounts
 
@@ -50,7 +135,8 @@ creates its onion service; it cannot read the Tor data directory.
 
 ## Known limits
 
-- The Alpine package `bitcoin` also contains `bitcoin-gui`, so the image holds
-  the Qt and Mesa libraries (about 390 MiB). Nothing starts them.
+- The Alpine package `bitcoin` 30.x also contains `bitcoin-gui`, so it pulls
+  the Qt and Mesa libraries (about 390 MiB). Install this connector only from
+  an Alpine release in which `bitcoin-qt` holds `bitcoin-gui`.
 - At a power cut, bitcoind loses the chain state work since its last flush
   (at most about 2 GiB of cache) and does it again at the next start.

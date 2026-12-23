@@ -1,6 +1,12 @@
 #!/sbin/openrc-run
 description="Tor, and a pruned Bitcoin node that connects only through Tor"
 
+# The methods that Sparrow calls (BitcoindClientService of Sparrow 2.x).
+SPARROW_METHODS=createwallet,estimatesmartfee,getblockchaininfo,getblockhash,getblockheader,getblockstats,\
+getmempoolentry,getmempoolinfo,getnetworkinfo,getrawmempool,getrawtransaction,gettransaction,getwalletinfo,\
+importdescriptors,listdescriptors,listsinceblock,listwalletdir,listwallets,loadwallet,sendrawtransaction,\
+unloadwallet,uptime
+
 depend() {
     need klokast-storage
     # Tor and bitcoind wait for the network themselves.
@@ -12,6 +18,37 @@ start() {
     if [ -z "${KLOKAST_DATA_DIR:-}" ]; then
         eerror "The VM has no data disk: KLOKAST_DATA_DIR is empty"
         return 1
+    fi
+    # The options of bitcoind from the parameters of the connector (README.md#parameters).
+    prune="${KLOKAST_FEATURE_PRUNE_MIB:-}"
+    case "$prune" in
+        ''|*[!0-9]*) eerror "The parameter prune-mib is not an integer: '$prune'"; return 1 ;;
+    esac
+    if [ "$prune" -ne 0 ] && [ "$prune" -lt 550 ]; then
+        eerror "The parameter prune-mib is $prune: bitcoind needs 0 (no pruning) or at least 550"
+        return 1
+    fi
+    set -- "-prune=$prune"
+    if [ "${KLOKAST_FEATURE_LAN_RPC:-}" = true ] || [ "${KLOKAST_FEATURE_TAILNET_RPC:-}" = true ]; then
+        auth="${KLOKAST_FEATURE_RPCAUTH:-}"
+        if ! printf '%s\n' "$auth" | grep -Eqx '[A-Za-z0-9._-]{1,64}:[0-9a-f]{32}\$[0-9a-f]{64}'; then
+            eerror "lan-rpc or tailnet-rpc is true, but the parameter rpcauth is not a line USER:SALT\$HASH of rpcauth.py"
+            return 1
+        fi
+        set -- "$@" -server=1 -rpcbind=0.0.0.0:8332 "-rpcauth=$auth" "-rpcwhitelist=${auth%%:*}:$SPARROW_METHODS"
+        if [ "${KLOKAST_FEATURE_LAN_RPC:-}" = true ]; then
+            if [ -z "${KLOKAST_LAN_SUBNET:-}" ]; then
+                eerror "lan-rpc is true, but the VM has no home LAN subnet: the box has no rg-lan capability"
+                return 1
+            fi
+            set -- "$@" "-rpcallowip=$KLOKAST_LAN_SUBNET"
+        fi
+        # The Tailnet addresses of Tailscale; the grants of the Tailnet policy select the members.
+        if [ "${KLOKAST_FEATURE_TAILNET_RPC:-}" = true ]; then
+            set -- "$@" -rpcallowip=100.64.0.0/10
+        fi
+    else
+        set -- "$@" -server=0
     fi
     # The pid files are in directories of the accounts, so the order of the start steps does not matter.
     install -d -o tor -g tor -m 0700 "$KLOKAST_DATA_DIR/tor"
@@ -29,7 +66,7 @@ start() {
     # The group tor lets bitcoind read the control cookie (torrc).
     start-stop-daemon --start --background --make-pidfile --pidfile /run/bitcoind/bitcoind.pid \
         --user bitcoin:tor --exec /usr/bin/bitcoind -- \
-        -conf=/etc/bitcoin.conf -datadir="$KLOKAST_DATA_DIR/bitcoin"
+        -conf=/etc/bitcoin.conf -datadir="$KLOKAST_DATA_DIR/bitcoin" "$@"
     eend $?
 }
 
