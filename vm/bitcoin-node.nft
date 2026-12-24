@@ -1,0 +1,32 @@
+# The filter of the VM. In: only the RPC from the Tailnet, and the peer
+# transport of Tailscale. Out: Tor and Tailscale only; bitcoind reaches only
+# Tor, on lo. The service loads it before the network starts.
+flush ruleset
+table inet filter {
+	chain input {
+		type filter hook input priority 0; policy drop;
+		iifname "lo" accept
+		ct state established,related accept
+		ct state invalid drop
+		ip protocol icmp accept
+		meta l4proto ipv6-icmp accept
+		iifname "tailscale0" tcp dport 8332 accept
+		iifname "eth0" udp dport 41641 accept
+	}
+	chain forward {
+		type filter hook forward priority 0; policy drop;
+	}
+	chain output {
+		type filter hook output priority 0; policy drop;
+		oifname "lo" accept
+		ct state established,related accept
+		# A new connection of bitcoind that does not go to Tor on lo.
+		meta skuid "bitcoin" drop
+		# tailscaled runs as root: DNS for its control server, then its transports.
+		ip daddr $gateway udp dport 53 meta skuid "root" accept
+		ip daddr $gateway tcp dport 53 meta skuid "root" accept
+		oifname "eth0" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } drop
+		oifname "eth0" tcp dport 443 meta skuid { "root", "tor" } accept
+		oifname "eth0" udp dport { 3478, 41641 } meta skuid "root" accept
+	}
+}

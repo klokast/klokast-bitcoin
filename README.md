@@ -5,7 +5,7 @@ installs `<box>-bitcoin`: one VM that runs Tor and a Bitcoin Core node
 (`bitcoind`). The node checks the block chain itself, relays blocks and
 transactions, and accepts inbound peers through its own onion service. When
 you enable it, the wallet app [Sparrow](https://sparrowwallet.com) of your
-users can use the node, from the home LAN of the box or from the Tailnet.
+users can use the node from the Tailnet.
 
 - bitcoind connects only through Tor, also to peers with a public address. The
   zone lets only TCP 443 out, so Tor uses only relays on that port.
@@ -13,6 +13,8 @@ users can use the node, from the home LAN of the box or from the Tailnet.
   keeps its keys on the computer of its user, or on a hardware wallet.
 - The data disk keeps the chain, the wallets of Sparrow, the Tor state and
   the onion key when the VM is rebuilt, so the onion address stays the same.
+- A filter in the VM lets in only the RPC from the Tailnet. It lets out only
+  Tor and Tailscale, and bitcoind reaches only Tor.
 - The VM has no login, SSH server or package manager.
 
 ## Before you install: choose the disk
@@ -47,10 +49,10 @@ first download and check of the chain through Tor takes some days.
   shared wallet of the node, `cormorant`. Each user of the node can read the
   descriptors, and so the balance and the history, of the wallets of the other
   users. Give the password only to persons who accept this.
-- **The home LAN is not encrypted.** On the home LAN, Sparrow sends the
-  password and the descriptors without encryption (the Bitcoin Core RPC has no
-  TLS). A device that can read the home LAN traffic, for example on the Wi-Fi,
-  can read them. The Tailnet encrypts the traffic, so prefer the Tailnet.
+- **Only the Tailnet.** The Bitcoin Core RPC has no TLS: on the home LAN, a
+  device that reads the traffic, for example on the Wi-Fi, could read the
+  password and the descriptors. Thus the node has no home LAN access. Each
+  Sparrow user needs Tailscale, which encrypts the traffic.
 
 ## Parameters
 
@@ -62,9 +64,8 @@ Set each parameter with `--set ID=VALUE` on `kk connector add` or
 | --- | --- | --- |
 | `prune-mib` | `10000` | The blocks that the node keeps, in MiB: `0` (all, a full node) or from `550`. |
 | `data-size-gib` | `40` | The size of the data disk in GiB, from 30. A full node needs 1200 or more. |
-| `lan-rpc` | `false` | `true`: Sparrow on the home LAN of the box can use the node. The box needs the `rg-lan` capability. |
 | `tailnet-rpc` | `false` | `true`: Sparrow of each member of `group:family` and `group:operators` on the Tailnet can use the node. |
-| `rpcauth` | none | The `rpcauth` line of the shared RPC user. Needed when `lan-rpc` or `tailnet-rpc` is `true`. |
+| `rpcauth` | none | The `rpcauth` line of the shared RPC user. Needed when `tailnet-rpc` is `true`. |
 
 ### The rpcauth parameter
 
@@ -80,14 +81,13 @@ It publishes only when the copy is correct. Use the same option on
 ## Install
 
 The box needs a free address in the zone `dmz`, and the size of the data disk
-plus 4 GiB free in its volume group. For a pruned node with LAN and Tailnet
-access:
+plus 4 GiB free in its volume group. For a pruned node with Tailnet access:
 
 ```sh
 kk connector add bitcoin \
   --repository https://github.com/klokast/klokast-bitcoin \
   --commit COMMIT --key KEY --box BOX \
-  --set lan-rpc=true --set tailnet-rpc=true --new-rpcauth rpcauth=sparrow
+  --set tailnet-rpc=true --new-rpcauth rpcauth=sparrow
 ```
 
 `COMMIT` is the full commit ID of a release. `KEY` is the public key of the
@@ -104,24 +104,24 @@ In Sparrow 2.5.7 or later, open the settings: on macOS **Sparrow** >
 **Settings...**. Select **Server** on the left, then the type
 **Bitcoin Core**. Under **Bitcoin Core RPC**, set:
 
-- **URL**: on the Tailnet, `<box>-bitcoin`; on the home LAN, the home LAN
-  address of `<box>-router` (your ISP router shows it in its list of devices).
+- **URL**: `<box>-bitcoin`.
 - **Port**: `8332`.
-- **Use Proxy**: off. The Tailnet and the home LAN are not Tor.
+- **Use Proxy**: off. The Tailnet is not Tor.
 - **Authentication**: **User / Pass**, with the user name and the password
   of the entry in Passwords.
 
-Then click **Test Connection**. On a pruned node, give a new wallet a start date (birth date) that is newer
-than the kept blocks.
+Then click **Test Connection**. On a pruned node, give a new wallet a start
+date (birth date) that is newer than the kept blocks.
 
 ## Files
 
 | File | Purpose |
 | --- | --- |
 | `platform-resources.yml` | The manifest: the parameters, the VM, its data disk, its network flows and its image recipe |
-| `vm/bitcoin-node.openrc` | The service: it checks the parameters, prepares the data directories, then starts Tor and bitcoind |
+| `vm/bitcoin-node.openrc` | The service: it checks the parameters, loads the filter, prepares the data directories, then starts Tor and bitcoind |
 | `vm/torrc` | Tor: a client with a SOCKS port and a control port, only on 127.0.0.1 |
 | `vm/bitcoin.conf` | bitcoind: all connections through Tor, an onion service, no RPC method without an allowlist |
+| `vm/bitcoin-node.nft` | The filter of the VM: in, the RPC from the Tailnet only; out, Tor and Tailscale only |
 
 ## Accounts
 

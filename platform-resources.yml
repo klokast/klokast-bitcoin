@@ -19,11 +19,6 @@ features:
     maximum: 4000
     default: 40
     rationale: The size of the data disk in GiB. A change after the first build is refused.
-  - id: lan-rpc
-    type: boolean
-    default: false
-    resource_bindings: {"true": [rpc-lan]}
-    rationale: Wallets on the home LAN of the box can use the RPC of the node.
   - id: tailnet-rpc
     type: boolean
     default: false
@@ -34,7 +29,7 @@ features:
     max_length: 200
     rationale: >-
       The rpcauth line of the shared RPC account (USER:SALT$HASH), without the
-      password. Needed when lan-rpc or tailnet-rpc is true.
+      password. Needed when tailnet-rpc is true.
 datasets:
   - id: chain
     type: durable_user_data
@@ -61,13 +56,14 @@ resources:
       rationale: >-
         Tor and a pruned bitcoind. bitcoind connects only through Tor and accepts
         peers only through its onion service. Its RPC serves the Sparrow watch-only
-        wallets of the allowed networks. No login or package manager.
+        wallets on the Tailnet only: the RPC has no TLS. No login or package manager.
       image:
-        packages: [tor, bitcoin]
+        packages: [tor, bitcoin, nftables]
         files:
           - {source: vm/bitcoin-node.openrc, target: /etc/init.d/bitcoin-node, mode: "0755"}
           - {source: vm/torrc, target: /etc/tor/torrc, mode: "0644"}
           - {source: vm/bitcoin.conf, target: /etc/bitcoin.conf, mode: "0644"}
+          - {source: vm/bitcoin-node.nft, target: /etc/bitcoin-node.nft, mode: "0644"}
         service: bitcoin-node
   network:
     - id: node-egress
@@ -80,12 +76,6 @@ resources:
         Tor connects to its relays on TCP 443 only (ReachableAddresses); bitcoind has
         no other path. Tailscale control, relay and peer transport of the VM identity.
         The Platform restricts it to public destinations.
-    - id: rpc-lan
-      type: rg_lan_tcp
-      required: false
-      port: 8332
-      requires_capability: rg-lan
-      rationale: The RPC of the node for wallets on the home LAN of the box (parameter lan-rpc).
   tailnet:
     - id: node-identity
       required: true
