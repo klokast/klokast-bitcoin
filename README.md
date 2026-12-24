@@ -99,16 +99,19 @@ the connector asks for, and you confirm that you trust it. See the
 
 ## Connect Sparrow
 
-In Sparrow, open **Preferences**, then **Server**, and select
-**Bitcoin Core**. Set:
+In Sparrow 2.5.7 or later, open the settings: on macOS **Sparrow** >
+**Settings...** (Command-comma), on Windows and Linux **File** >
+**Settings...**. Select **Server** on the left, then the type
+**Bitcoin Core**. Under **Bitcoin Core RPC**, set:
 
 - **URL**: on the Tailnet, `<box>-bitcoin`; on the home LAN, the home LAN
   address of `<box>-router` (your ISP router shows it in its list of devices).
 - **Port**: `8332`.
+- **Use Proxy**: off. The Tailnet and the home LAN are not Tor.
 - **Authentication**: **User / Pass**, with the user name and the password
   of the entry in Passwords.
 
-On a pruned node, give a new wallet a start date (birth date) that is newer
+Then click **Test Connection**. On a pruned node, give a new wallet a start date (birth date) that is newer
 than the kept blocks.
 
 ## Files
