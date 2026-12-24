@@ -57,14 +57,16 @@ start() {
     install -d -o bitcoin -g bitcoin -m 0700 /run/bitcoind
     # /var is a new tmpfs at each boot.
     install -d -m 0755 /var/log
+    # --wait: a daemon that stops in its first 3 seconds, for example on a port that it cannot bind,
+    # fails the start, and thus the image qualification.
     ebegin "Starting Tor"
-    start-stop-daemon --start --background --make-pidfile --pidfile /run/tor/tor.pid \
+    start-stop-daemon --start --background --wait 3000 --make-pidfile --pidfile /run/tor/tor.pid \
         --stdout /var/log/tor.log --stderr /var/log/tor.log \
         --exec /usr/bin/tor -- -f /etc/tor/torrc --DataDirectory "$KLOKAST_DATA_DIR/tor"
     eend $? || return 1
     ebegin "Starting bitcoind"
     # The group tor lets bitcoind read the control cookie (torrc).
-    start-stop-daemon --start --background --make-pidfile --pidfile /run/bitcoind/bitcoind.pid \
+    start-stop-daemon --start --background --wait 3000 --make-pidfile --pidfile /run/bitcoind/bitcoind.pid \
         --user bitcoin:tor --exec /usr/bin/bitcoind -- \
         -conf=/etc/bitcoin.conf -datadir="$KLOKAST_DATA_DIR/bitcoin" "$@"
     eend $?
