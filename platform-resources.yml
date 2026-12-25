@@ -18,7 +18,7 @@ features:
     minimum: 30
     maximum: 4000
     default: 40
-    rationale: The size of the data disk in GiB. A change after the first build is refused.
+    rationale: The size of the data disk in GiB. It can only grow.
   - id: tailnet-rpc
     type: boolean
     default: false

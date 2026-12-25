@@ -30,9 +30,14 @@ each year. Choose one of these two:
    about one month of blocks, on a data disk of 40 GiB. Tell your users the
    limits below.
 
-Choose the size of the data disk before the first install: the Platform
-refuses a change of the size of an existing data disk. In both cases, the
-first download and check of the chain through Tor takes some days.
+You can make the data disk larger later, but never smaller. Leave about
+30 GiB of the disk free of blocks for the chain state and its growth. A larger
+`prune-mib` does not bring back blocks that the node deleted: it keeps more
+blocks from that time on. Thus set it before the first download ends. For all
+old blocks, a pruned node must download the full chain again.
+
+In both cases, the first download and check of the chain through Tor takes
+some days.
 
 ## Limits for your users
 
@@ -63,7 +68,7 @@ Set each parameter with `--set ID=VALUE` on `kk connector add` or
 | Parameter | Default | Meaning |
 | --- | --- | --- |
 | `prune-mib` | `10000` | The blocks that the node keeps, in MiB: `0` (all, a full node) or from `550`. |
-| `data-size-gib` | `40` | The size of the data disk in GiB, from 30. A full node needs 1200 or more. |
+| `data-size-gib` | `40` | The size of the data disk in GiB, from 30. It can only grow. A full node needs 1200 or more. |
 | `tailnet-rpc` | `false` | `true`: Sparrow of each member of `group:family` and `group:operators` on the Tailnet can use the node. |
 | `rpcauth` | none | The `rpcauth` line of the shared RPC user. Needed when `tailnet-rpc` is `true`. |
 
