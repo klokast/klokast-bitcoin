@@ -1,0 +1,31 @@
+#!/bin/sh
+# The operations (doc/connectors.md#operations in klokast/klokast-box): the Platform runs this as `bitcoin`
+# with the ID of a declared operation. The exit status is the result.
+set -u
+. "${BITCOIN_CONF:-/etc/klokast-app.conf}"
+
+# No local user can call the RPC (vm/bitcoin.conf), so the log of bitcoind gives the newest block:
+# 2026-12-28T12:00:00Z UpdateTip: new best=HASH height=930000 version=... date='...' progress=0.999999 cache=...
+health() {
+    for name in tor bitcoind; do
+        pidof "$name" >/dev/null || { echo "$name does not run."; return 1; }
+    done
+    log="$KLOKAST_DATA_DIR/bitcoin/debug.log"
+    line=$(tail -c 1048576 "$log" | grep '^[^ ]*Z UpdateTip: ' | tail -n 1)
+    if [ -z "$line" ]; then
+        echo 'The node added no block since its start. Its last lines:'
+        tail -n 5 "$log"
+        return 1
+    fi
+    height=${line#* height=}
+    progress=${line#* progress=}
+    minutes=$((($(date +%s) - $(date -u -D '%Y-%m-%dT%H:%M:%SZ' -d "${line%% *}" +%s)) / 60))
+    echo "The node added block ${height%% *} $minutes minutes ago. It has checked the part ${progress%% *} of the chain."
+    # The network makes a block each 10 minutes on average. Three hours without one is a fault.
+    [ "$minutes" -lt 180 ]
+}
+
+case "$1" in
+    health) health ;;
+    *) echo "unknown operation $1"; exit 1 ;;
+esac

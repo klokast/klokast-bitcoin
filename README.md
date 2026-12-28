@@ -13,8 +13,8 @@ users can use the node from the Tailnet.
   keeps its keys on the computer of its user, or on a hardware wallet.
 - The data disk keeps the chain, the wallets of Sparrow, the Tor state and
   the onion key when the VM is rebuilt, so the onion address stays the same.
-- A filter in the VM lets in only the RPC from the Tailnet. It lets out only
-  Tor and Tailscale, and bitcoind reaches only Tor.
+- The VM lets in only the RPC from the Tailnet. It lets out only Tor and
+  Tailscale, and bitcoind reaches only Tor.
 - The VM has no login, SSH server or package manager.
 
 ## Before you install: choose the disk
@@ -118,6 +118,12 @@ In Sparrow 2.5.7 or later, open the settings: on macOS **Sparrow** >
 Then click **Test Connection**. On a pruned node, give a new wallet a start
 date (birth date) that is newer than the kept blocks.
 
+## Check the node
+
+`kk status <box>-bitcoin` shows the newest block of the node and its age. The
+check fails when the node added no block for three hours, for example while Tor
+finds no connection.
+
 ## Files
 
 | File | Purpose |
@@ -126,7 +132,9 @@ date (birth date) that is newer than the kept blocks.
 | `vm/bitcoin-node.openrc` | The service: it checks the parameters, loads the filter, prepares the data directories, then starts Tor and bitcoind |
 | `vm/torrc` | Tor: a client with a SOCKS port and a control port, only on 127.0.0.1 |
 | `vm/bitcoin.conf` | bitcoind: all connections through Tor, an onion service, no RPC method without an allowlist |
-| `vm/bitcoin-node.nft` | The filter of the VM: in, the RPC from the Tailnet only; out, Tor and Tailscale only |
+| `vm/bitcoin-node.nft` | What each account can reach: Tor and Tailscale the Internet, bitcoind only Tor |
+| `vm/operation` | The operation `health` |
+| `tests/test_bitcoin.py` | Tests: `python3 -m unittest discover -s tests` |
 
 ## Accounts
 

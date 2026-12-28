@@ -1,8 +1,6 @@
 # Klokast connector manifest v1. The Platform reads it as data; see doc/connectors.md in klokast/klokast-box.
 schema_version: 1
 app: bitcoin
-risk_class: public_p2p_node
-default_isolation: dedicated_alpine_vm
 placement_mode: single_box
 features:
   - id: prune-mib
@@ -44,15 +42,9 @@ resources:
     - id: node
       type: app_vm
       zone: dmz
-      privilege: unprivileged_daemons
-      lifecycle: rebuilt_with_retained_data
-      isolation: dedicated_pvh_vm
       hostname_suffix: bitcoin
-      guest_os: alpine
-      container_runtime: none
       memory_mb: 4096
       vcpus: 2
-      lv_size: 4G
       rationale: >-
         Tor and a pruned bitcoind. bitcoind connects only through Tor and accepts
         peers only through its onion service. Its RPC serves the Sparrow watch-only
@@ -64,25 +56,24 @@ resources:
           - {source: vm/torrc, target: /etc/tor/torrc, mode: "0644"}
           - {source: vm/bitcoin.conf, target: /etc/bitcoin.conf, mode: "0644"}
           - {source: vm/bitcoin-node.nft, target: /etc/bitcoin-node.nft, mode: "0644"}
+          - {source: vm/operation, target: /usr/local/libexec/bitcoin-node/operation, mode: "0755"}
         service: bitcoin-node
+        accounts:
+          - {name: bitcoin, number: 2001}
+          - {name: tor, number: 2002}
+        operations:
+          - {id: health, input: none, rationale: Show the newest block of the node and its age.}
+        operation_program: {path: /usr/local/libexec/bitcoin-node/operation, user: bitcoin}
   network:
     - id: node-egress
       type: wan_egress
-      required: true
-      from_zone: dmz
       tcp_ports: [443]
-      udp_ports: [3478, 41641]
       rationale: >-
         Tor connects to its relays on TCP 443 only (ReachableAddresses); bitcoind has
-        no other path. Tailscale control, relay and peer transport of the VM identity.
-        The Platform restricts it to public destinations.
+        no other path. The Platform restricts it to public destinations.
   tailnet:
     - id: node-identity
-      required: true
-      hostname_pattern: "{box}-bitcoin"
     - id: rpc-tailnet
-      required: false
-      hostname_pattern: "{box}-bitcoin"
       grants:
         - {src: group:family, tcp_ports: [8332]}
         - {src: group:operators, tcp_ports: [8332]}
