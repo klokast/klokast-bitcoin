@@ -19,8 +19,9 @@ users can use the node from the Tailnet.
 
 ## Before you install: choose the disk
 
-The full block chain is about 800 GB in 2026, and it grows by about 80 GB
-each year. Choose one of these two:
+The full block chain needs about 914 GB at the end of 2026, and it grows by
+about 100 GB each year; see the [size of each year](#size-of-the-blocks-of-each-year).
+Choose one of these two:
 
 1. **A full node (recommended).** Get a 2 TB SSD for the box. Set
    `prune-mib=0` and `data-size-gib=1200` or more. Sparrow can then use any
@@ -38,6 +39,46 @@ old blocks, a pruned node must download the full chain again.
 
 In both cases, the first download and check of the chain through Tor takes
 some days.
+
+### Size of the blocks of each year
+
+To show the full history of a wallet, the node must keep all blocks since the
+first transaction of that wallet. Find the year of that transaction: the last
+column is the space for the blocks from the start of that year.
+
+| Year | Blocks of the year (GB) | From the start of the year to the end of 2026 (GB) |
+| --- | ---: | ---: |
+| 2009-2012 | 5 | 914 |
+| 2013 | 11 | 909 |
+| 2014 | 17 | 898 |
+| 2015 | 30 | 881 |
+| 2016 | 49 | 851 |
+| 2017 | 61 | 802 |
+| 2018 | 55 | 741 |
+| 2019 | 67 | 686 |
+| 2020 | 72 | 619 |
+| 2021 | 74 | 547 |
+| 2022 | 72 | 473 |
+| 2023 | 106 | 401 |
+| 2024 | 102 | 295 |
+| 2025 | 96 | 193 |
+| 2026 | 97 | 97 |
+
+The values are estimates from December 2026, in GB of 10^9 bytes, as on the
+label of an SSD. They are the size of the blocks plus 15% for the undo data
+that Bitcoin Core keeps with them, as measured on a pruned node.
+
+To calculate the parameters, first add 100 GB to the value of the last column
+for each year that the node must run after 2026. This is necessary because
+`prune-mib` is a size, not a date: with each new block, a pruned node deletes
+its oldest blocks. Then:
+
+- `prune-mib` = GB x 954, or `0` for a full node.
+- `data-size-gib` = GB x 0.93 + 30.
+
+For example, for a wallet from 2024 and two more years, the node needs
+295 + 200 = 495 GB: `prune-mib=472230` and `data-size-gib=491`. The SSD must
+also hold the Platform and the other applications of the box.
 
 ## Limits for your users
 
