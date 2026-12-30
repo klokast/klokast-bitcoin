@@ -10,6 +10,10 @@ table inet bitcoin_node {
 		# tailscaled runs as root: DNS for its control server, then its transports.
 		ip daddr $gateway udp dport 53 meta skuid "root" accept
 		ip daddr $gateway tcp dport 53 meta skuid "root" accept
+		# IPv6 carries only the Tailscale of the VM. Connection tracking does not cover neighbor discovery.
+		oifname "eth0" icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept
+		oifname "eth0" ip6 daddr 2000::/3 udp sport $tailscale_port udp dport { 3478, 41641-41651, 42000-43023 } meta skuid "root" accept
+		oifname "eth0" meta nfproto ipv6 reject with icmpx admin-prohibited
 		oifname "eth0" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16 } drop
 		oifname "eth0" tcp dport 443 meta skuid { "root", "tor" } accept
 		oifname "eth0" udp dport { 3478, 41641 } meta skuid "root" accept
