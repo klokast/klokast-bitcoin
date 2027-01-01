@@ -84,7 +84,8 @@ also hold the Platform and the other applications of the box.
 
 - **Only Sparrow.** The node opens the Bitcoin Core RPC for the methods that
   Sparrow uses, and for no other method. Other wallet apps need an Electrum
-  server, which this connector does not have.
+  server, which this connector does not have; see
+  [Electrum server](#electrum-server).
 - **Pruned node: only recent wallets.** Sparrow can find only the
   transactions in the blocks that the node keeps. A new wallet works. A wallet
   with transactions older than the kept blocks, for example a wallet that you
@@ -99,6 +100,20 @@ also hold the Platform and the other applications of the box.
   device that reads the traffic, for example on the Wi-Fi, could read the
   password and the descriptors. Thus the node has no home LAN access. Each
   Sparrow user needs Tailscale, which encrypts the traffic.
+
+### Electrum server
+
+This connector is for users who trust each other enough to share the
+information above, so no Electrum server is planned for it. If you want one,
+for other wallet apps or to keep the wallets of your users private from each
+other, make a fork of this repository that adds the server, and merge the
+changes of this repository into it.
+
+Prefer [electrs](https://github.com/romanz/electrs) to Fulcrum: Alpine 3.25
+has a package for electrs but not for Fulcrum, and a connector can install
+only Alpine packages and its own files. electrs also needs no `txindex` and
+has a smaller index, about 10% of the size of the chain. Both need a full
+node (`prune-mib=0`).
 
 ## Parameters
 
